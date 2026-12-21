@@ -281,7 +281,7 @@ def test_brain_fits_a_sample_without_sending_or_recording_messages(monkeypatch):
                 assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
                 return response.json()
             start = await turn("START")
-            assert start["reply"] == linq.HELP
+            assert "Attach a photo or PDF" in start["reply"]
             request = await turn(EXAMPLE, start["state"], sample=True)
             assert "YES" in request["reply"]
             edit = await turn("under 40 KB instead", request["state"])
@@ -300,6 +300,40 @@ def test_brain_fits_a_sample_without_sending_or_recording_messages(monkeypatch):
                 assert (await client.post("/api/brain", json=bad)).status_code == 422
             assert (await client.get("/api/turns")).json() == {"turns":[]}
             assert not linq.inbox.sessions
+    run(scenario())
+
+
+def test_own_file_chat_only_requests_upload_after_confirmation(monkeypatch):
+    async def no_sample_or_file(*args):
+        pytest.fail("Browser chat must wait for a separate, confirmed upload")
+    monkeypatch.setattr(service, "fit", no_sample_or_file)
+    monkeypatch.setattr(service, "read_screen", no_sample_or_file)
+
+    async def scenario():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://test") as client:
+            async def turn(text, state):
+                resp = await client.post("/api/brain", json={"message":text, "state":state})
+                assert resp.status_code == 200 and resp.headers["cache-control"] == "no-store"
+                return resp.json()
+            prompt = await turn("YES", {"attached": True})
+            assert "action" not in prompt and "settings" in prompt["reply"]
+            review = await turn("JPG 200x230 under 50 KB", prompt["state"])
+            assert "YES" in review["reply"] and review["state"]["attached"]
+            edit = await turn("under 40 KB instead", review["state"])
+            assert "action" not in edit and "40 KB" in edit["reply"]
+            confirmed = await turn("Yes", edit["state"])
+            assert confirmed["action"] == "fit" and "file" not in confirmed
+            assert Rules(**confirmed["settings"]) == parse("JPG 200x230 under 40 KB")
+            for command in ("CANCEL", "START"):
+                assert (await turn(command, edit["state"]))["state"] == {"sample":False, "rules":None}
+            first = await turn("PDF under 1 MB", {})
+            attached = await turn("", {**first["state"], "attached":True})
+            assert "YES" in attached["reply"] and "action" not in attached
+            assert (await turn("yes", attached["state"]))["settings"]["format"] == "PDF"
+            for state in ({"sample": True, "attached": True}, {"attached": MEDIA},
+                          {"attached": True, "rules": {}}):
+                assert (await client.post("/api/brain", json={"message":"YES","state":state})).status_code == 422
+            assert (await client.get("/api/turns")).json() == {"turns":[]}
     run(scenario())
 
 

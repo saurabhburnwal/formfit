@@ -144,7 +144,7 @@ async function main() {
   assert.equal($("sms").href,"sms:+12025550123?&body=START");
   w.document.querySelector("button.imessage").click();
   await $("chatStart").onclick();
-  assert.match($("chat").textContent,/Send a photo/);
+  assert.match($("chat").textContent,/Attach a photo/);
   $("chatSample").click();
   const send = () => $("compose").onsubmit({preventDefault(){}});
   await send();
@@ -162,6 +162,44 @@ async function main() {
   $("tryView").click();
   $("chatReset").click();
   assert.equal($("chat").children.length,1);
-  console.log("UI checks passed for conversions, crop preview, screenshot telemetry, START, corrections, chat download and recent messages.");
+  let uploads = 0;
+  const ownFile = new File([fs.readFileSync("web/assets/portrait.png")],"personal.png",{type:"image/png"});
+  w.fetch = async (url, opts) => {
+    if (url === "/api/brain") {
+      assert.ok(!opts.body.includes(ownFile.name));
+      assert.ok(opts.body.length < 1000);
+    }
+    if (url === "/api/fit") {
+      uploads++;
+      assert.equal(opts.body, ownFile);
+    }
+    return fetchNormally(url, opts);
+  };
+  const attach = f => $("chatAttach").ondrop({preventDefault(){},dataTransfer:{files:[f]}});
+  attach(new File(["bad"],"text.txt"));
+  assert.ok($("attachment").hidden);
+  attach(ownFile);
+  assert.equal($("attachmentName").textContent, ownFile.name);
+  assert.ok(!$("attachment").hidden && $("chatSample").hidden);
+  $("chatRemove").click();
+  assert.ok($("attachment").hidden && !$("chatSample").hidden);
+  attach(ownFile);
+  await send();
+  assert.equal($("message").value, "Yes");
+  $("message").value = "under 40 KB instead";
+  await send();
+  assert.equal(uploads, 0);
+  await send();
+  assert.equal(uploads, 1);
+  const download = $("chat").querySelector("a[download]");
+  assert.equal(download.download, "formfit.jpg");
+  assert.ok((await (await fetch(download.href)).arrayBuffer()).byteLength <= 40000);
+  assert.ok($("attachment").hidden && !$("attachmentName").textContent);
+  attach(ownFile);
+  $("message").value = "CANCEL";
+  await send();
+  assert.ok($("attachment").hidden);
+  assert.equal(uploads, 1);
+  console.log("UI checks passed for conversions, crop preview, screenshot telemetry, START, personal uploads, corrections, downloads and recent messages.");
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

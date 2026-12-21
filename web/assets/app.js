@@ -139,7 +139,7 @@ function choose(file) {
   }
 }
 
-function fileInput(button, input, select) {
+function fileInput(button, input, select, warn = text => note(text, true)) {
   $(button).onclick = () => $(input).click();
   $(input).onchange = () => {
     const file = $(input).files[0];
@@ -152,8 +152,8 @@ function fileInput(button, input, select) {
   box.ondrop = e => {
     e.preventDefault();
     box.classList.remove("drag");
-    if (busy || !e.dataTransfer.files.length) return;
-    if (e.dataTransfer.files.length > 1) return note("Drop one file at a time.", true);
+    if (box.disabled || !e.dataTransfer.files.length) return;
+    if (e.dataTransfer.files.length > 1) return warn("Drop one file at a time.");
     select(e.dataTransfer.files[0]);
   };
 }
@@ -163,9 +163,13 @@ fileInput("screenDrop", "screenshot", readScreenshot);
 $("change").onclick = () => $("file").click();
 $("remove").onclick = () => choose(null);
 document.addEventListener("paste", event => {
-  if (busy || document.querySelector("dialog[open]")) return;
   const file = event.clipboardData?.files[0];
   if (!file) return;
+  if ($("messages").open && !$("tester").hidden && !$("chatAttach").disabled) {
+    event.preventDefault();
+    return attachFile(file);
+  }
+  if (busy || document.querySelector("dialog[open]")) return;
   event.preventDefault();
   if (activeTab === "screen") readScreenshot(file);
   else choose(file);
@@ -315,8 +319,8 @@ $("result").onclose = () => {
   $("download").removeAttribute("href");
 };
 
-// Only the local tester carries its settings between requests. It has no Linq chat ID.
-let chatState, chatUrl, turnsTimer, turnRequest;
+// Only settings and a boolean go to /api/brain. The browser holds the file until YES.
+let chatState, chatUrl, attachment, attachmentUrl, turnsTimer, turnRequest;
 function bubble(text, mine = false) {
   const line = document.createElement("div");
   line.textContent = text;
@@ -325,14 +329,74 @@ function bubble(text, mine = false) {
   $("chat").scrollTop = $("chat").scrollHeight;
   return line;
 }
+function chatActions(started) {
+  $("chatStart").hidden = started;
+  $("chatReset").hidden = !started;
+  $("chatSample").hidden = Boolean(attachment || chatState.sample);
+  $("chatAttach").querySelector("span").textContent = attachment ? "Replace file" : "Attach file";
+}
+function clearAttachment() {
+  if (attachmentUrl) URL.revokeObjectURL(attachmentUrl);
+  attachment = attachmentUrl = null;
+  $("attachmentPreview").removeAttribute("src");
+  $("attachmentName").textContent = $("attachmentSize").textContent = "";
+  $("attachment").hidden = true;
+}
+function attachFile(file) {
+  const extension = file.name.split(".").pop().toLowerCase();
+  const accepted = $("chatFile").accept.split(",");
+  if (!file.size || file.size > maxFile || !accepted.includes("." + extension)) {
+    if (attachment) $("chatRemove").click();
+    bubble("Choose a file up to " + size(maxFile) + " (" + $("formats").textContent + ").");
+    return;
+  }
+  const message = $("message");
+  if (attachment || chatState.sample) {
+    message.value = "";
+    chatState = {sample:false, rules:null};
+  }
+  clearAttachment();
+  attachment = file;
+  chatState.attached = true;
+  const preview = $("attachmentPreview");
+  preview.hidden = true;
+  $("attachmentIcon").removeAttribute("hidden");
+  if (["jpg", "jpeg", "png", "webp"].includes(extension)) {
+    attachmentUrl = URL.createObjectURL(file);
+    preview.onload = () => {
+      if (attachment !== file) return;
+      preview.hidden = false;
+      $("attachmentIcon").setAttribute("hidden", "");
+    };
+    preview.src = attachmentUrl;
+  }
+  $("attachmentName").textContent = file.name;
+  $("attachmentSize").textContent = size(file.size) + " · Uploads after YES";
+  $("attachment").hidden = false;
+  chatActions(true);
+  if (chatState.rules && !message.value.trim()) {
+    return sendMessage("");
+  }
+  if (!message.value.trim()) message.value = extension === "pdf" ? "PDF under 1 MB" : "JPG 200 × 230 under 50 KB";
+  bubble("Edit the settings below or send them to review.");
+}
+fileInput("chatAttach", "chatFile", attachFile, text => bubble(text));
+$("chatRemove").onclick = () => {
+  clearAttachment();
+  chatState = {sample:false, rules:null};
+  $("message").value = "";
+  chatActions(true);
+  bubble("Removed the attachment and its settings.");
+};
 function resetChat() {
+  clearAttachment();
   if (chatUrl) URL.revokeObjectURL(chatUrl);
   chatUrl = null;
   chatState = {sample: false, rules: null};
   $("message").value = "";
   $("chat").replaceChildren();
-  bubble("Send START to see how it works, or choose a sample photo.");
-  $("chatSample").hidden = $("chatStart").hidden = false;
+  bubble("Attach a photo or PDF, or try a sample. Send START for help.");
+  chatActions(false);
 }
 $("chatReset").onclick = resetChat;
 $("chatStart").onclick = () => sendMessage("START");
@@ -342,18 +406,28 @@ $("chatSample").onclick = () => {
   img.alt = "Sample portrait";
   $("chat").append(img);
   chatState.sample = true;
-  $("chatSample").hidden = true;
-  $("message").value = chatState.rules ? "Yes" : sampleRule;
+  chatActions(true);
+  if (!$("message").value.trim()) $("message").value = chatState.rules ? "Yes" : sampleRule;
   $("chat").scrollTop = $("chat").scrollHeight;
-  $("message").focus();
+  if (window.matchMedia?.("(pointer: fine)").matches) $("message").focus();
 };
 $("compose").onsubmit = e => {
   e.preventDefault();
   return sendMessage($("message").value.trim());
 };
+function chatDownload(url, format) {
+  if (chatUrl) URL.revokeObjectURL(chatUrl);
+  chatUrl = url;
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "formfit." + types[format];
+  link.textContent = "Download " + link.download;
+  $("chat").querySelector("a")?.remove();
+  $("chat").append(link);
+}
 async function sendMessage(message) {
-  if (!message) return;
-  bubble(message, true);
+  if ($("message").disabled || (!message && !attachment)) return;
+  if (message) bubble(message, true);
   $("message").value = "";
   const progress = bubble("Working…");
   const controls = all("#tester button, #tester input");
@@ -363,24 +437,29 @@ async function sendMessage(message) {
       method: "POST", headers: {"Content-Type":"application/json"},
       body: JSON.stringify({message, state: chatState})
     });
-    const {reply, state, file} = await response.json();
+    const {reply, state, file, action, settings} = await response.json();
+    if (action === "fit") {
+      if (!attachment || !chatState.rules) throw new Error("Attach a file and confirm its settings.");
+      progress.textContent = "Fitting your file…";
+      const {meta, url} = await convert(attachment, settings);
+      const details = meta.format === "PDF" ? meta.pages + " page(s)" : meta.width + " × " + meta.height + " px";
+      progress.textContent = "Ready! " + meta.format + " · " + details + " · " + size(meta.bytes);
+      chatDownload(url, meta.format);
+      clearAttachment();
+      chatState = {sample:false, rules:null};
+      chatActions(true);
+      return;
+    }
     chatState = state;
+    if (!state.attached) clearAttachment();
     progress.textContent = reply;
-    $("chatStart").hidden = true;
-    $("chatSample").hidden = state.sample;
-    if (state.sample && state.rules) $("message").value = "Yes";
+    chatActions(true);
+    if ((state.attached || state.sample) && state.rules) $("message").value = "Yes";
     if (file) {
       const bytes = Uint8Array.from(atob(file.data), c => c.charCodeAt(0));
       if (bytes.length !== file.meta.bytes) throw new Error("Download incomplete. Try again.");
-      if (chatUrl) URL.revokeObjectURL(chatUrl);
       const mime = file.meta.format === "PDF" ? "application/pdf" : "image/" + file.meta.format.toLowerCase();
-      chatUrl = URL.createObjectURL(new Blob([bytes], {type:mime}));
-      const link = document.createElement("a");
-      link.href = chatUrl;
-      link.download = "formfit." + types[file.meta.format];
-      link.textContent = "Download " + link.download;
-      $("chat").querySelector("a")?.remove();
-      $("chat").append(link);
+      chatDownload(URL.createObjectURL(new Blob([bytes], {type:mime})), file.meta.format);
     }
   } catch (e) {
     progress.textContent = e.message;
@@ -388,7 +467,7 @@ async function sendMessage(message) {
   } finally {
     controls.forEach(c => c.disabled = false);
     $("chat").scrollTop = $("chat").scrollHeight;
-    $("message").focus();
+    if (window.matchMedia?.("(pointer: fine)").matches) $("message").focus();
   }
 }
 
@@ -412,7 +491,7 @@ async function refreshTurns() {
       return item;
     });
     $("turns").replaceChildren(...items);
-    $("turnStatus").textContent = items.length ? "Updates every 5 seconds" : "No recent iMessages. Browser tests stay private.";
+    $("turnStatus").textContent = items.length ? "Updates every 5 seconds" : "No recent messages. Browser tests stay private.";
   } catch {
     if (!controller.signal.aborted) $("turnStatus").textContent = "Couldn’t load activity. Retrying…";
   } finally {
@@ -427,7 +506,7 @@ function showActivity(active) {
   $("tester").hidden = active;
   $("activity").hidden = !active;
   if (active) {
-    $("turnStatus").textContent = "Checking for iMessages…";
+    $("turnStatus").textContent = "Checking for messages…";
     refreshTurns();
   }
 }
@@ -442,7 +521,7 @@ function configure({reader, worker, number, webProject, maxUpload, heic}) {
   }
   if (heic === false) {
     $("formats").textContent = "JPG, PNG, WebP, PDF";
-    for (const input of [$("file"), $("screenshot")]) input.accept = input.accept.replace(/,\.hei[cf]/g, "");
+    for (const input of [$("file"), $("screenshot"), $("chatFile")]) input.accept = input.accept.replace(/,\.hei[cf]/g, "");
   }
   const external = worker === "Luxor";
   $("filePrivacy").textContent = external ?
@@ -457,8 +536,7 @@ function configure({reader, worker, number, webProject, maxUpload, heic}) {
   if (external) $("trustText").textContent = "Files are processed in a temporary Luxor sandbox.";
   else if (reader === "Nebius") $("trustText").textContent = "FormFit keeps no files. Screenshots are read by Nebius.";
   if (/^\+\d{7,15}$/.test(number)) {
-    $("messagingLabel").textContent = "Try online";
-    $("messageHelp").textContent = "Text START to " + number + " or try the sample below without sending a text.";
+    $("messageHelp").textContent = "Use this chat or text START on iPhone or Android.";
     for (const link of [$("sms"), $("smsDialog")]) {
       link.hidden = false;
       link.href = "sms:" + number + "?&body=START";

@@ -84,8 +84,12 @@ async def describe(request: Request):
 
 
 async def sample_photo(_):
-    # The browser can only request this bundled file, never a Linq attachment or URL.
+    # Chat can only fetch this bundled file. A personal file stays in its browser tab.
     return await asyncio.to_thread((WEB / "assets/portrait.png").read_bytes)
+
+
+BROWSER_HELP = ("Attach a photo or PDF, then send the settings you need, like "
+                "“JPG 200 × 230 under 50 KB”. You can also try the sample photo.")
 
 
 @app.post("/api/brain")
@@ -98,19 +102,37 @@ async def brain(request: Request):
         previous = payload.get("state", {})
         options = previous.get("rules")
         sample = payload.get("sample", previous.get("sample", False))
+        attached = payload.get("attached", previous.get("attached", False))
         if not isinstance(message, str) or len(message) > 500 or type(sample) is not bool:
             raise TypeError
+        if type(attached) is not bool or (sample and attached):
+            raise TypeError
         rules = Rules(**options) if options is not None else None
+        if rules and not rules.describe():
+            raise ValueError
     except (ValueError, TypeError, AttributeError, RecursionError):
         raise FitError("Send a message of up to 500 characters with valid settings.") from None
-    if not message.strip() and not sample:
+    cmd = message.strip().lower()
+    if not cmd and not (sample or attached):
         raise FitError("Type START or send your upload rules.")
-    if sample and message.strip().lower() in ("rules", "screenshot", "requirements", "read"):
-        raise FitError("Use the Screenshot tab to read requirements. The sample here is a portrait.")
-    conversation = linq.Conversation(source="sample" if sample else "", rules=rules)
+    if cmd in ("rules", "screenshot", "requirements", "read"):
+        raise FitError("Use the Screenshot tab on the main page to read requirements.")
+    if attached and cmd in linq.CONFIRM and rules:
+        # Only the browser has the bytes. Reuse the bounded binary /api/fit upload
+        # after confirmation, with no chat storage, filenames or remote media URLs.
+        return JSONResponse({"action": "fit", "settings": asdict(rules)},
+                            headers={"Cache-Control": "no-store"})
+    source = "browser" if attached else "sample" if sample else ""
+    conversation = linq.Conversation(source=source, rules=rules)
     reply, output = await conversation.reply(sample_photo, message, [])
-    state = {"sample": bool(conversation.source),
+    if reply == linq.HELP:
+        reply = BROWSER_HELP
+    state = {"sample": conversation.source == "sample",
              "rules": asdict(conversation.rules) if conversation.rules else None}
+    if conversation.source == "browser":
+        state["attached"] = True
+        if not conversation.rules:
+            reply = "What settings do you need? Try “JPG 200 × 230 under 50 KB” or “PDF under 1 MB”."
     result = {"reply": reply, "state": state}
     if output:
         body, meta = output

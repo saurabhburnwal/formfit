@@ -14,6 +14,7 @@
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="paperclip" viewBox="0 0 24 24"><path d="m20 11-8 8a6 6 0 0 1-8.5-8.5l8.1-8.1a4 4 0 0 1 5.7 5.7l-8.1 8.1a2 2 0 0 1-2.8-2.8l7.5-7.5"/></symbol>
   <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M9.2 9a2.9 2.9 0 0 1 5.7.3c0 2.4-2.9 2.3-2.9 4.2m0 3.1v.15"/></symbol>
   <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
   <symbol id="bubble" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#31c95a" stroke="none"/><path d="M4 11.4C4 7.8 7.6 5 12 5s8 2.8 8 6.4-3.5 6.5-8 6.5q-1 0-2-.2-1.6 1.2-4.1 1.5 1.6-1.4 1.5-2.5Q4 14.8 4 11.4" stroke="none" fill="white"/></symbol>
@@ -35,7 +36,7 @@
 <header><nav>
   <a class="brand" href="/"><img src="/assets/mark.svg" width="38" height="38" alt="">FormFit</a>
   <button class="plain how" data-modal="guide" aria-label="How it works"><svg><use href="#help"/></svg><span>How it works</span></button>
-  <button class="imessage" data-modal="messages"><svg><use href="#bubble"/></svg><span id="messagingLabel">Try iMessage</span><svg><use href="#external"/></svg></button>
+  <button class="imessage" data-modal="messages"><svg><use href="#bubble"/></svg><span id="messagingLabel">Try online</span><svg><use href="#external"/></svg></button>
   <a class="imessage startLink" id="sms" hidden>Text START<svg><use href="#external"/></svg></a>
 </nav></header>
 <main>
@@ -129,8 +130,8 @@
   <h2 id="privacyTitle">Your files and privacy</h2>
   <p id="filePrivacy"></p>
   <p id="screenPrivacy"></p>
-  <p>In iMessage, Linq handles attachments and delivery. FormFit remembers pending attachment references for about ten minutes. Provider retention policies apply separately.</p>
-  <p>Recent iMessages show only activity summaries. When counting is enabled, Merry Shipmas receives a coded sender ID for Linq and a separate random browser ID for web visits.</p>
+  <p>When you text FormFit, Linq handles attachments and delivery. FormFit remembers pending attachment references for about ten minutes. Provider retention policies apply separately.</p>
+  <p>Recent messages show only activity summaries. When counting is enabled, Merry Shipmas receives a coded sender ID for Linq and a separate random browser ID for web visits.</p>
   <p>Use sample or redacted files when testing. Avoid identity documents, account numbers and private signatures.</p>
   <button class="primary close">Close</button>
 </dialog>
@@ -170,18 +171,29 @@
 </dialog>
 <dialog id="messages" aria-labelledby="msgTitle">
   <button class="iconButton close" aria-label="Close"><svg><use href="#x"/></svg></button>
-  <h2 id="msgTitle"><svg><use href="#bubble"/></svg>FormFit on iMessage</h2>
-  <p id="messageHelp">Try the conversation with a sample photo. You’ll get a real download without sending a text.</p>
+  <h2 id="msgTitle"><svg><use href="#bubble"/></svg>FormFit chat</h2>
+  <p id="messageHelp">Try a photo or PDF here without sending a text.</p>
   <div class="chatViews" role="group" aria-label="Conversation view">
     <button id="tryView" aria-pressed="true" aria-controls="tester">Browser test</button>
-    <button id="liveView" aria-pressed="false" aria-controls="activity">Recent iMessages</button>
+    <button id="liveView" aria-pressed="false" aria-controls="activity">Recent messages</button>
   </div>
   <section id="tester">
-    <div class="chat" aria-live="polite" id="chat"></div>
+    <div class="chat" role="log" aria-label="Chat messages" aria-live="polite" id="chat"></div>
+    <input type="file" id="chatFile" hidden accept=".jpg,.jpeg,.heic,.heif,.png,.webp,.pdf">
+    <div class="attachment" id="attachment" hidden>
+      <img id="attachmentPreview" alt="" hidden>
+      <svg id="attachmentIcon"><use href="#fileIcon"/></svg>
+      <div class="attachmentInfo" role="status">
+        <strong id="attachmentName"></strong>
+        <span id="attachmentSize"></span>
+      </div>
+      <button class="iconButton" id="chatRemove" aria-label="Remove attachment"><svg><use href="#x"/></svg></button>
+    </div>
     <div class="chatActions">
+      <button class="attachButton" id="chatAttach"><svg><use href="#paperclip"/></svg><span>Attach file</span></button>
       <button class="plain purple" id="chatStart">Send START</button>
       <button class="plain purple" id="chatSample">Use sample photo</button>
-      <button class="plain" id="chatReset">Restart</button>
+      <button class="plain" id="chatReset" hidden>Restart</button>
     </div>
     <form id="compose">
       <input aria-label="Message" id="message" maxlength="500" autocomplete="off" placeholder="JPG under 50 KB">
@@ -189,7 +201,7 @@
     </form>
   </section>
   <section id="activity" hidden>
-    <p>Last five iMessages. Names, files and message text stay private.</p>
+    <p>Last five messages via Linq. Names, files and message text stay private.</p>
     <ul id="turns" aria-live="polite"></ul>
     <p id="turnStatus" role="status"></p>
   </section>

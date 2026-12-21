@@ -122,21 +122,36 @@ li p{margin-top:4px}
 .chatViews{display:flex;gap:4px;border-radius:12px;background:var(--quiet);padding:4px;margin-top:18px}
 .chatViews button{flex:1;border-radius:9px;min-height:36px;color:var(--muted);font-size:13px}
 .chatViews button[aria-pressed=true]{color:var(--purple);background:white;box-shadow:0 1px 4px #20135019}
-.chatActions{gap:8px;flex-wrap:wrap;font-size:13px}
+#messages[open]{display:flex;flex-direction:column;max-height:94dvh}
+#messageHelp{margin-top:8px;line-height:1.45}
+#tester{display:flex;flex-direction:column;min-height:0}
+#activity{overflow:auto}
+.chatActions{gap:6px;flex-wrap:wrap;font-size:13px;margin-top:8px}
+.chatActions button{min-height:38px}
+.attachButton{gap:4px;padding:0 10px;border-radius:11px;background:#f1edff;color:#5832cf}
+.attachButton svg{width:17px}
+.attachButton:hover,.attachButton.drag{background:#e7dfff}
+.attachment{display:flex;align-items:center;gap:10px;background:var(--quiet);padding:8px 10px;border-radius:12px}
+.attachment img,.attachment>svg{width:38px;height:38px;border-radius:8px;object-fit:cover}
+.attachment>svg{padding:6px;color:var(--purple)}
+.attachmentInfo{min-width:0;flex:1;font-size:13px}
+.attachmentInfo strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.attachmentInfo span{font-size:12px;color:var(--muted)}
 #turns{list-style:none;padding:0;margin:12px 0}
 #turns li{display:grid;grid-template-columns:1fr auto;gap:3px;padding:10px 0;border-bottom:1px solid var(--border);font-size:14px;margin:0}
 #turns b,#turns time,#turnStatus{color:var(--muted);font-size:12px}
 #turns b{color:var(--purple);font-weight:620}
 #turns span{grid-column:1/-1}
 #smsDialog{font-size:14px}
-.chat{border-top:1px solid var(--border);margin:18px 0 12px;max-height:37vh;min-height:150px;display:flex;flex-direction:column;align-items:start;gap:7px;padding:15px 0 5px;overflow:auto}
+.chat{border-top:1px solid var(--border);margin:14px 0 6px;max-height:37dvh;min-height:120px;display:flex;flex-direction:column;align-items:start;gap:7px;padding:12px 0 5px;overflow:auto;overscroll-behavior:contain}
 .chat>div,.chat>a{max-width:83%;width:fit-content;flex:none;border-radius:17px 17px 17px 4px;background:#f0eff5;padding:9px 13px;font-size:14px;overflow-wrap:anywhere}
 .chat .mine{align-self:end;color:white;background:#087dfb;border-radius:17px 17px 4px 17px}
-.chat img{border-radius:12px;max-width:100px;align-self:end}
-.chat a{color:#0b64d8}
-#compose{display:flex;align-items:center;gap:6px;margin-top:12px}
+.chat img{border-radius:12px;width:88px;height:88px;object-fit:cover;align-self:end;flex:none}
+.chat a{color:#0b64d8;min-height:40px;background:#e9f3ff;font-weight:620}
+@media(max-width:350px){.chatActions .attachButton svg{display:none}.chatActions .attachButton{padding:0 4px}.chatActions{gap:3px}}
+#compose{display:flex;align-items:center;gap:6px;margin-top:8px}
 #compose input{border-radius:50px;padding:10px 14px;width:100%;min-width:0}
-#compose button{background:#087dfb;color:white;transform:rotate(-90deg);border:0}
+#compose button{background:#087dfb;color:white;transform:rotate(-90deg);border:0;width:40px;height:40px}
 #msgTitle svg{width:25px;height:25px}
 @media(max-width:1000px){
   .card{padding:22px}.workspace{gap:18px}
@@ -162,7 +177,11 @@ li p{margin-top:4px}
   .startLink{margin-left:0;min-height:36px}
   nav:has(.startLink:not([hidden])) .brand{font-size:18px;gap:4px}
   nav:has(.startLink:not([hidden])) .brand img{width:27px;height:27px}
-  #messages{padding:20px}
+  #messages{padding:18px}
+  #messageHelp{font-size:13px}
+  #messages .chatViews{margin-top:12px}
+  #smsDialog{min-height:44px;margin-top:12px}
+  .attachButton{padding:0 7px}
   .chatActions{font-size:12px}
   nav{gap:15px}.how span{display:none}.how svg{width:21px;height:21px}
   .imessage{font-size:12px;padding:8px 9px;gap:6px;border-radius:10px}.imessage svg:last-child{display:none}.imessage svg:first-child{width:18px;height:18px}
@@ -177,6 +196,12 @@ li p{margin-top:4px}
   dialog{padding:24px}
 }
 @media(max-width:360px){.tabs svg,.how{display:none}.card{padding:14px}.drop small{font-size:10px}}
+@media(max-height:540px){
+  #messageHelp,#messages:has(#tryView[aria-pressed=true]) #smsDialog{display:none}
+  #messages{padding:12px 18px}
+  #messages .chatViews,.chatActions,.chat{margin-top:6px}
+  .chat{min-height:80px}
+}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 #previewCrop{margin-left:14px}
