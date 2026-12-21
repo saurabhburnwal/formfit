@@ -1,5 +1,7 @@
 # FormFit
 
+[Try FormFit](https://formfit-pi.vercel.app/) · [Check service health](https://formfit-pi.vercel.app/api/health)
+
 FormFit helps people whose application forms reject a photo or PDF. Send the file and its upload requirements to get a checked download in your browser or the original iMessage conversation.
 
 ## Run locally
@@ -28,7 +30,7 @@ Locally, copy `.env.example` to `.env` and fill in the relevant values, then res
 ### Linq
 
 - Get a number from the [Merry Shipmas sandbox](https://linqapp.com/s/events/merry-shipmas). Set `LINQ_API_TOKEN`, `LINQ_WEBHOOK_SECRET` (the signing secret from the subscription) and `LINQ_PUBLIC_NUMBER` in international format. Only set the public number if people may use it.
-- Subscribe to [message.received](https://docs.linqapp.com/channel/imessage/guides/webhooks/events/) with payload version `2026-02-03` at `https://YOUR_HOST/webhooks/linq`. The endpoint checks [Standard Webhooks signatures](https://docs.linqapp.com/channel/imessage/guides/webhooks/) using the raw body, event identifier and timestamp.
+- Subscribe to [message.received](https://docs.linqapp.com/channel/imessage/guides/webhooks/events/) with payload version `2026-02-03` at `https://formfit-pi.vercel.app/webhooks/linq`. The endpoint checks [Standard Webhooks signatures](https://docs.linqapp.com/channel/imessage/guides/webhooks/) using the raw body, event identifier and timestamp.
 - From an iPhone, tap **Text START** and send the prefilled START to the sandbox number. Once FormFit replies, send a sample photo with “JPG 200 × 230 px, 20–50 KB”. Reply YES and save the returned file in iMessage. Check the dimensions and size on the phone, then open **Try online → Recent iMessages** on the public page.
 - To test screenshot reading instead, start a new conversation with START. Send a requirements screenshot first, then a photo. You can also send both in that order in one message or send the photo with typed requirements. Check the proposed settings, make a correction such as “under 40 KB instead” and reply YES. CANCEL clears pending state.
 - FormFit uses [Linq attachment pre-upload](https://docs.linqapp.com/channel/imessage/api/resources/attachments/methods/create/) to send the actual result. Verify the saved file on a real device before recording a demo. Group conversations are ignored.
