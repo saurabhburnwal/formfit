@@ -220,11 +220,13 @@ async function readScreenshot(file) {
   note();
   try {
     const response = await request("/api/requirements", {method: "POST", body: file});
-    const {rules, nebius} = await response.json();
+    const {rules, nebius, reader} = await response.json();
     fillManual(rules);
     switchTab("manual");
     showProof(nebius);
-    note("Check the values read from your screenshot before continuing.");
+    note(reader && !nebius
+      ? reader + " read the screenshot. Check the values before continuing."
+      : "Check the values read from your screenshot before continuing.");
   } catch (e) {
     note(e.message, true);
   } finally { loading(); }

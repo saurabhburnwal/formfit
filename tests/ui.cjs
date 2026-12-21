@@ -121,6 +121,21 @@ async function main() {
   $("reset").click();
   assert.ok($("readerProof").hidden);
   assert.ok(!$("drop").hidden && $("describe").hidden === false);
+  const fetchNormally = w.fetch;
+  w.fetch = async (url, opts) => {
+    if (url === "/assets/requirements.png") return new Response(fs.readFileSync("web" + url));
+    if (url === "/api/requirements") return Response.json({
+      rules:{format:"JPEG",height:230,width:200,max_bytes:50000},reader:"Basic OCR",nebius:null
+    });
+    return fetchNormally(url, opts);
+  };
+  tab("screen");
+  await $("readExample").onclick();
+  assert.match($("feedback").textContent,/Basic OCR/);
+  assert.ok($("readerProof").hidden && !$("readerProof").textContent);
+  assert.equal($("width").value,"200");
+  w.fetch = fetchNormally;
+  $("reset").click();
   await $("sample").onclick();
   w.document.querySelectorAll(".chips button")[2].click();
   await $("submit").onclick();

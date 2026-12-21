@@ -321,12 +321,45 @@ def test_screenshot_telemetry_from_nebius_response(monkeypatch):
             screenshot = Path("web/assets/requirements.png").read_bytes()
             outcome = await client.post("/api/requirements", content=screenshot)
             assert outcome.status_code == 200 and "test-key" not in outcome.text
+            assert outcome.json()["reader"] == "Nebius"
             proof = outcome.json()["nebius"]
             assert proof["model"] == "test/vision-returned" and proof["latencyMs"] > 0
             assert proof["total_tokens"] == 120 and proof["tokensPerSec"] > 0
             monkeypatch.delenv("NEBIUS_API_KEY")
             monkeypatch.setattr(service, "reader", lambda: "Basic OCR")
             assert (await client.post("/api/requirements", content=screenshot)).json()["nebius"] is None
+    run(scenario())
+
+
+def test_nebius_quota_falls_back_without_claiming_inference(monkeypatch):
+    monkeypatch.setenv("NEBIUS_API_KEY", "test-key")
+    screenshot = Path("web/assets/requirements.png").read_bytes()
+    calls = []
+
+    def exhausted(request):
+        calls.append(request.url.path)
+        return httpx.Response(402, json={"error": {"type": "insufficient_quota"}})
+
+    async def scenario():
+        make_client = httpx.AsyncClient
+        async with make_client(transport=httpx.ASGITransport(app=app), base_url="https://test") as client:
+            monkeypatch.setattr(httpx, "AsyncClient",
+                                lambda **kw: make_client(transport=httpx.MockTransport(exhausted), **kw))
+            outcome = await client.post("/api/requirements", content=screenshot)
+            assert outcome.status_code == 200
+            result = outcome.json()
+            assert result["reader"] == "Basic OCR" and result["nebius"] is None
+            assert Rules(**result["rules"]) == parse(EXAMPLE)
+            assert "test-key" not in outcome.text and "insufficient_quota" not in outcome.text
+
+            async def load_media(url):
+                return screenshot
+
+            chat = linq.Conversation()
+            message, _ = await chat.reply(load_media, "", [MEDIA, MEDIA])
+            assert "YES" in message and "Basic OCR" in message and "Nebius" not in message
+            assert chat.rules == parse(EXAMPLE)
+            assert calls == ["/v1/chat/completions"] * 2
     run(scenario())
 
 

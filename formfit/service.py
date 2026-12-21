@@ -91,7 +91,7 @@ def clean_screen(data, mode):
     return buf.getvalue()
 
 
-async def read_screen(data: bytes) -> tuple[Rules, dict | None]:
+async def read_screen(data: bytes) -> tuple[Rules, dict | None, str]:
     mode = reader()
     telemetry = None
     async with slots:
@@ -129,8 +129,13 @@ async def read_screen(data: bytes) -> tuple[Rules, dict | None]:
                             telemetry[key] = usage[key]
                     if "completion_tokens" in telemetry and elapsed > 0:
                         telemetry["tokensPerSec"] = round(telemetry["completion_tokens"] / elapsed, 1)
-            except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
-                raise FitError("Nebius couldn't read this screenshot. Enter the requirements manually.") from None
+            except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as error:
+                if not isinstance(error, httpx.HTTPStatusError) or error.response.status_code != 402:
+                    raise FitError("Nebius couldn't read this screenshot. Enter the requirements manually.") from None
+                # A rejected quota request has no inference result. Keep the local
+                # reader's validation and never attribute its output to the model.
+                mode = "Basic OCR"
+                text = await asyncio.to_thread(clean_screen, data, mode)
         else:
             try:
                 proc = await asyncio.to_thread(subprocess.run,
@@ -143,6 +148,6 @@ async def read_screen(data: bytes) -> tuple[Rules, dict | None]:
         rules = parse(text if isinstance(text, str) else "")
         if mode == "Basic OCR" and not (rules.width or rules.height or rules.max_bytes):
             raise FitError("No clear sizes found.")
-        return rules, telemetry
+        return rules, telemetry, mode
     except FitError:
         raise FitError("I couldn't identify one set of rules. Crop to a single requirement or type it.") from None

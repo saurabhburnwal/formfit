@@ -147,17 +147,17 @@ class Conversation:
 
         if len(urls) > 2:
             raise FitError("Send one screenshot and one file at a time.")
-        telemetry = None
+        telemetry = reader = None
         if len(urls) == 2 or (urls and self.source and not self.rules and not cmd):
             screen, source = (urls if len(urls) == 2 else (self.source, urls[0]))
             self.source = source
             self.rules = None
-            self.rules, telemetry = await service.read_screen(await load_media(screen))
+            self.rules, telemetry, reader = await service.read_screen(await load_media(screen))
         elif cmd in ("rules", "screenshot", "requirements", "read") and (urls or self.source):
             screen = urls[0] if urls else self.source
             if screen == self.source:
                 self.source = ""
-            self.rules, telemetry = await service.read_screen(await load_media(screen))
+            self.rules, telemetry, reader = await service.read_screen(await load_media(screen))
         else:
             if urls:
                 self.source = urls[0]
@@ -169,7 +169,9 @@ class Conversation:
         if not self.rules:
             return ("Got it. Send the file next if that was your requirements screenshot. "
                     "Otherwise, tell me your settings, e.g. JPG under 100 KB."), None
-        proof = f"Nebius · {telemetry['model']} · {telemetry['latencyMs']} ms\n" if telemetry else ""
+        proof = f"{reader}\n" if reader else ""
+        if telemetry:
+            proof = f"Nebius · {telemetry['model']} · {telemetry['latencyMs']} ms\n"
         if not self.source:
             return f"{proof}Got it. {self.rules.describe()}. Send your photo or PDF.", None
         return (f"{proof}Use {self.rules.describe()}? PDFs may be flattened. "

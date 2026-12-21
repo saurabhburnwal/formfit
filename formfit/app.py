@@ -72,8 +72,8 @@ async def limited_body(request, limit=None):
 @app.post("/api/requirements")
 async def read(request: Request):
     data = await limited_body(request)
-    rules, telemetry = await service.read_screen(data)
-    return {"rules": asdict(rules), "description": rules.describe(), "nebius": telemetry}
+    rules, telemetry, reader = await service.read_screen(data)
+    return {"rules": asdict(rules), "description": rules.describe(), "reader": reader, "nebius": telemetry}
 
 
 @app.post("/api/rules")

@@ -57,7 +57,7 @@ Set `NEBIUS_API_KEY` and `NEBIUS_MODEL_ID` on the server. The default is [nvidia
 2. Compare the model and elapsed milliseconds on the review screen with the `nebius` object in the `/api/requirements` response. Time covers the HTTP request and response. Tokens per second uses the returned completion token count divided by that time. Local OCR has no Nebius badge.
 3. Verify usage in your [Token Factory console](https://tokenfactory.nebius.com/). The [inference code](formfit/service.py) and [.env.example](.env.example) contain the model ID. Never publish your actual .env file.
 
-Use a redacted requirements image. If the configured model fails, enter the values manually.
+Use a redacted requirements image. If Token Factory rejects a request for insufficient quota (HTTP 402), FormFit tries Basic OCR on the server. The response identifies the reader and returns `null` for `nebius`. Check the billing status in Token Factory before retrying. If the screenshot is unclear, enter the values manually.
 
 ### Luxor Agent Cloud
 
