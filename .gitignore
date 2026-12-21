@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+.env.*
+!.env.example
+node_modules/
+*.log
+.DS_Store
+.codex/
+.agents/
+.aws/
+output/
+.playwright-mcp/
+.vercel/
+AGENTS.md
+tools/read-shipmas.cjs

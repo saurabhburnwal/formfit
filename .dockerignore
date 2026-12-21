@@ -1,0 +1,14 @@
+.git
+.aws
+.codex
+.agents
+.env*
+.venv
+__pycache__
+.pytest_cache
+node_modules
+tests
+output
+.playwright-mcp
+tools
+*.log

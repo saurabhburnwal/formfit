@@ -1,0 +1,14 @@
+{
+  "name": "formfit-luxor",
+  "private": true,
+  "description": "Optional Luxor Agent Cloud conversion worker",
+  "dependencies": {
+    "@luxorai/sandbox": "latest"
+  },
+  "scripts": {
+    "test": "node tests/ui.cjs"
+  },
+  "devDependencies": {
+    "jsdom": "26.1.0"
+  }
+}
