@@ -178,3 +178,29 @@ li p{margin-top:4px}
 }
 @media(max-width:360px){.tabs svg,.how{display:none}.card{padding:14px}.drop small{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#previewCrop{margin-left:14px}
+#framing{width:min(560px,94vw)}
+#framing p{margin-top:9px}
+.comparison{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}
+.comparison figure{margin:0;min-width:0}
+.frame{background:var(--quiet);border-radius:12px;display:grid;place-items:center;aspect-ratio:1;padding:10px}
+#originalFrame{display:grid;place-items:center;position:relative;overflow:hidden}
+#cropSource{display:block;width:100%}
+#cropOutput{max-width:100%;max-height:100%;object-fit:contain;position:absolute}
+.frame:has(canvas){position:relative;overflow:hidden;border:10px solid var(--quiet);padding:0}
+#cropBox{position:absolute;outline:2px solid #8e72ff;outline-offset:-2px;box-shadow:0 0 0 999px #17112d77}
+.comparison figcaption{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;font-size:13px;font-weight:620;margin-top:6px}
+.comparison figcaption span{font-weight:430;color:var(--muted)}
+#cropNote{font-size:13px;min-height:24px}
+#cropNote.error{color:#b12843}
+.cropControls{display:flex;align-items:center;gap:16px;margin-top:16px;font-size:14px}
+.cropControls .primary{min-height:44px;margin:0 0 0 auto;width:auto;padding:0 18px;font-size:14px}
+.cropControls button:disabled{cursor:default;opacity:.5}
+@media(max-width:540px){
+  #framing{padding:20px}
+  .comparison{gap:10px}
+  .comparison figcaption{flex-direction:column}
+  .cropControls{gap:12px}
+  #framing .fields input{font-size:16px}
+}

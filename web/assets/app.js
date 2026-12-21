@@ -119,6 +119,7 @@ function choose(file) {
   $("preview").hidden = $("changeRow").hidden = !file;
   $("drop").hidden = $("sampleRow").hidden = !!file;
   const img = $("previewImg");
+  $("previewCrop").hidden = true;
   img.hidden = true;
   $("previewIcon").hidden = false;
   img.removeAttribute("src");
@@ -130,6 +131,7 @@ function choose(file) {
     img.onload = () => {
       if (selected !== file) return;
       img.hidden = false;
+      $("previewCrop").hidden = false;
       $("previewIcon").hidden = true;
       $("properties").textContent = img.naturalWidth + " × " + img.naturalHeight + " px · " + size(file.size);
     };

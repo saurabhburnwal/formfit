@@ -340,3 +340,64 @@ def test_vercel_browser_limits_and_converter(monkeypatch):
             result = await client.post("/api/fit",content=PHOTO,headers=headers)
             assert Image.open(BytesIO(result.content)).size == (200, 230)
     run(scenario())
+
+
+def test_shared_linq_state_and_mirror_between_instances(monkeypatch):
+    class Cache:
+        def __init__(self):
+            self.items = {}
+            self.lifetime = {}
+
+        async def get(self, key):
+            return self.items.get(key)
+
+        async def set(self, key, value, options):
+            self.items[key] = json.loads(json.dumps(value))
+            self.lifetime[key] = options["ttl"]
+
+        async def delete(self, key):
+            self.items.pop(key, None)
+
+    first, second = linq.Inbox(), linq.Inbox()
+    cache = first.cache = second.cache = Cache()
+    replies = []
+
+    async def send(client, chat, event, msg, output):
+        replies.append((msg, output))
+
+    async def fetch(client, url):
+        assert url == MEDIA
+        return PHOTO
+
+    monkeypatch.setattr(linq, "send", send)
+    monkeypatch.setattr(linq, "fetch", fetch)
+
+    async def scenario():
+        parts = [{"type": "media", "url": MEDIA}, {"type": "text", "value": EXAMPLE}]
+        await first.process("sample-chat", "request", parts)
+        assert "YES" in replies[-1][0]
+        assert cache.lifetime["session:sample-chat"] == 600
+        await second.process("sample-chat", "request", parts)
+        assert len(replies) == 1
+        await second.process("sample-chat", "go", [{"type": "text", "value": "YES"}])
+        assert replies[-1][1][1]["width"] == 200
+        assert "session:sample-chat" not in cache.items
+        turns = await first.recent()
+        assert len(turns) == 4 and MEDIA not in str(turns)
+        await first.process("sample-chat", "again", parts)
+        cache.items["session:sample-chat"]["expires"] = time.time() - 1
+        await second.process("sample-chat", "late", [{"type": "text", "value": "YES"}])
+        assert replies[-1] == (linq.HELP, None)
+        assert len(await second.recent()) == 5
+
+    run(scenario())
+
+
+def test_preview_rules_only():
+    async def scenario():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://test") as client:
+            r = await client.post("/api/rules", content=EXAMPLE)
+            assert Rules(**r.json()) == parse(EXAMPLE)
+            assert (await client.post("/api/rules", content="0x0")).status_code == 422
+            assert (await client.post("/api/rules", content=b"a"*2049)).status_code == 413
+    run(scenario())

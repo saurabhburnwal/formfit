@@ -53,7 +53,7 @@ def health():
 
 @app.get("/api/turns")
 async def turns():
-    return JSONResponse({"turns": list(linq.inbox.turns)}, headers={"Cache-Control": "no-store"})
+    return JSONResponse({"turns": await linq.inbox.recent()}, headers={"Cache-Control": "no-store"})
 
 
 async def limited_body(request, limit=None):
@@ -74,6 +74,13 @@ async def read(request: Request):
     data = await limited_body(request)
     rules, telemetry = await service.read_screen(data)
     return {"rules": asdict(rules), "description": rules.describe(), "nebius": telemetry}
+
+
+@app.post("/api/rules")
+async def describe(request: Request):
+    # Resolve typed settings for the preview without uploading the source image.
+    text = (await limited_body(request, 2048)).decode("utf-8", errors="replace")
+    return asdict(parse(text))
 
 
 async def sample_photo(_):

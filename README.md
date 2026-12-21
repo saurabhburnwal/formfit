@@ -17,7 +17,7 @@ For local HEIC support, install the system package that provides `heif-convert`.
 
 ## Public deployment
 
-On Vercel, use the FastAPI preset with the included `app.py` entrypoint. The browser upload and result limit is 4 MB on this host. The chat tester limits its download to 3.3 MB before base64 encoding. The Vercel deployment uses the built-in reader unless a Nebius key is configured. It excludes the optional Luxor worker and has no system HEIC converter. Conversation state and recent messages are per instance and may reset or differ between function calls. Use shared storage or a single server for reliable multi-message delivery.
+On Vercel, use the FastAPI preset with the included `app.py` entrypoint. The browser upload and result limit is 4 MB on this host. The chat tester limits its download to 3.3 MB before base64 encoding. The Vercel deployment uses the built-in reader unless a Nebius key is configured. It excludes the optional Luxor worker and has no system HEIC converter. When Linq is configured, the [regional runtime cache](https://vercel.com/docs/functions/functions-api-reference/vercel-sdk-python) shares pending settings and attachment references for up to ten minutes. The cache is temporary and can evict entries early. Concurrent messages in different instances can race. Keep the function in one region.
 
 For a persistent server, deploy the included Dockerfile to a host supporting an HTTPS URL, one long-lived process, and the requested PORT. Make sure `GET /` and `GET /api/health` return HTTP 200 without signing in. The health response reports configuration only. It does not contact any provider. Use one replica and one worker because pending chat state lives in process memory. The Docker image includes the optional Luxor SDK. To run locally in Docker, use `docker build -t formfit .` then `docker run --rm -p 127.0.0.1:8000:8000 formfit`. Pass the provider settings through the hosting service's environment. Keep credentials out of source control.
 
@@ -34,22 +34,30 @@ Locally, copy `.env.example` to `.env` and fill in the relevant values, then res
 - From an iPhone, tap **Text START** and send the prefilled START to the sandbox number. Once FormFit replies, send a sample photo with “JPG 200 × 230 px, 20–50 KB”. Reply YES and save the returned file in iMessage. Check the dimensions and size on the phone, then open **Try online → Recent iMessages** on the public page.
 - To test screenshot reading instead, start a new conversation with START. Send a requirements screenshot first, then a photo. You can also send both in that order in one message or send the photo with typed requirements. Check the proposed settings, make a correction such as “under 40 KB instead” and reply YES. CANCEL clears pending state.
 - FormFit uses [Linq attachment pre-upload](https://docs.linqapp.com/channel/imessage/api/resources/attachments/methods/create/) to send the actual result. Verify the saved file on a real device before recording a demo. Group conversations are ignored.
-- The demo inbox keeps incoming attachment references for about ten minutes and deduplicates events for up to 24 hours. A process restart loses pending work. Use durable storage and a retry queue before scaling.
+- The local demo inbox keeps incoming attachment references for about ten minutes and deduplicates events for up to 24 hours. A process restart loses pending work. Use durable storage and a retry queue before scaling.
 
 ### Public tester and visit counts
 
 - `POST /api/brain` accepts JSON such as `{"message":"START"}`. Keep the returned `state` in the browser. Send `{"message":"JPG 200x230 20-50 KB","sample":true}`, then `{"message":"YES","state":...}` with the returned state. The response includes a reply, file metadata and a base64 download. Only the bundled photo is available to this route. The tester never forwards messages to Linq.
-- `GET /api/turns` returns the last five signed inbound messages and successful outbound replies as fixed summaries with timestamps and directions. This in-memory list starts empty. It contains no free text, attachments or user identifiers.
+- `GET /api/turns` returns the last five signed inbound messages and successful outbound replies as fixed summaries with timestamps and directions. This list starts empty and is cached for up to a day on Vercel. It contains no free text, attachments or user identifiers.
 - In Merry Shipmas, open **Connect your app** for FormFit. Set `MS_PROJECT_ID` to the public ID from the web snippet and `MS_INGEST_KEY` to the private ingest key on your server. Leave both unset for local tests.
 - Public HTTPS pages load the Merry Shipmas web counter from `https://app.merryshipmas.com/u.js`. For signed inbound direct messages, the server sends a stable `u_` identifier made from the first 24 hexadecimal characters of HMAC-SHA256 over the sender handle. The platform counts distinct identifiers on the Linq channel. Rotating the key changes the identifiers.
 
 ### Shelled AI
 
-Use the [crop preview feature brief](SHELLED.md) in a real Shelled session. Keep the share link or build evidence and complete the private feedback form separately.
+Choose **Try a sample → Preview crop**. Switch to padding, set width to 0, then use Undo. Apply restores the selected width, height and resize mode to Manual while keeping the file-size range. Only the instructions go to `POST /api/rules` for parsing. The preview runs in the browser.
+
+Shelled built the first React preview from [this feature request](SHELLED.md). The [integrated implementation](web/assets/crop.js) adapts its drawing, validation and undo logic to the existing browser UI. It calculates padding from the selected image and passes settings to the converter directly.
 
 ### Nebius Token Factory
 
-Set `NEBIUS_API_KEY` and choose an available vision-capable model in `NEBIUS_MODEL`. The example uses a Qwen vision model. See [Nebius vision models](https://nebius.com/solutions/vision). Only the requirements screenshot goes to this service. Typed constraints use the local parser. If the configured model fails, use manual settings.
+Set `NEBIUS_API_KEY` and `NEBIUS_MODEL_ID` on the server. The default is [nvidia/Nemotron-3.5-Super-VL](https://nebius.com/models/nvidia/Nemotron-3.5-Super-VL). On December 21, 2026 its public endpoint listed $0.30 per million input tokens and $0.90 per million output tokens. Check pricing and model access before enabling paid requests. The older `NEBIUS_MODEL` setting remains supported.
+
+1. Open **Screenshot → Read a sample screenshot**. FormFit sends the requirements image to Token Factory. Typed requests stay local.
+2. Compare the model and elapsed milliseconds on the review screen with the `nebius` object in the `/api/requirements` response. Time covers the HTTP request and response. Tokens per second uses the returned completion token count divided by that time. Local OCR has no Nebius badge.
+3. Verify usage in your [Token Factory console](https://tokenfactory.nebius.com/). The [inference code](formfit/service.py) and [.env.example](.env.example) contain the model ID. Never publish your actual .env file.
+
+Use a redacted requirements image. If the configured model fails, enter the values manually.
 
 ### Luxor Agent Cloud
 

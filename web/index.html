@@ -10,6 +10,7 @@
 <link rel="preload" href="/assets/geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/style.css">
 <script defer src="/assets/app.js"></script>
+<script defer src="/assets/crop.js"></script>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -59,7 +60,10 @@
         <strong id="fileName"></strong><small id="properties"></small>
       </div>
       <div class="sample" id="sampleRow">No file handy? <button id="sample" class="plain purple"><svg><use href="#photo"/></svg>Try a sample</button></div>
-      <div class="sample" id="changeRow" hidden><button id="change" class="plain purple"><svg><use href="#upload"/></svg>Replace file</button></div>
+      <div class="sample" id="changeRow" hidden>
+        <button id="change" class="plain purple"><svg><use href="#upload"/></svg>Replace file</button>
+        <button id="previewCrop" class="plain purple" hidden><svg><use href="#scan"/></svg>Preview crop</button>
+      </div>
     </article>
     <article class="card settings">
       <h2><span class="step">2</span>Set requirements</h2>
@@ -138,6 +142,31 @@
   <div class="stats" id="stats"></div>
   <a id="download" class="primary"><svg><use href="#down"/></svg>Download file</a>
   <div class="resultFooter"><button class="plain close">Adjust settings</button><button id="reset" class="plain purple">Fit another file</button></div>
+</dialog>
+<dialog id="framing" aria-labelledby="framingTitle">
+  <button class="iconButton close" aria-label="Close"><svg><use href="#x"/></svg></button>
+  <h2 id="framingTitle">Preview your photo</h2>
+  <p>Compare the original with the output before uploading.</p>
+  <div class="comparison">
+    <figure><div class="frame"><div id="originalFrame"><img id="cropSource" alt="Original photo"><div id="cropBox"></div></div></div>
+      <figcaption>Original <span id="sourceSize"></span></figcaption></figure>
+    <figure><div class="frame"><canvas id="cropOutput" aria-label="Output preview"></canvas></div>
+      <figcaption>Output <span id="outputSize"></span></figcaption></figure>
+  </div>
+  <div class="fields">
+    <label>Width (px)<input type="number" min="1" max="6000" id="cropWidth" required></label>
+    <label>Height (px)<input type="number" min="1" max="6000" id="cropHeight" required></label>
+  </div>
+  <div class="chatViews" role="group" aria-label="Resize mode">
+    <button id="centerCrop" aria-pressed="true">Center crop</button>
+    <button id="padPhoto" aria-pressed="false">Fit with padding</button>
+  </div>
+  <p id="cropNote" role="status"></p>
+  <div class="cropControls">
+    <button class="plain" id="undoCrop">Undo</button>
+    <button class="plain" id="resetCrop">Reset</button>
+    <button class="primary" id="applyCrop">Apply settings</button>
+  </div>
 </dialog>
 <dialog id="messages" aria-labelledby="msgTitle">
   <button class="iconButton close" aria-label="Close"><svg><use href="#x"/></svg></button>

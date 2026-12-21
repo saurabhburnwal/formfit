@@ -2,7 +2,7 @@
 import asyncio
 import base64
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 import hmac
 import logging
@@ -182,10 +182,54 @@ class Inbox:
         self.seen = {}
         self.locks = WeakValueDictionary()
         self.turns = deque(maxlen=5)
+        self.cache = None
+        if os.getenv("VERCEL") and configured():
+            from vercel.cache import AsyncRuntimeCache
+            self.cache = AsyncRuntimeCache(namespace="formfit-v1")
 
-    def record(self, direction, summary):
-        self.turns.append({"direction": direction, "text": summary,
-                           "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    async def recent(self):
+        if self.cache is not None:
+            try:
+                return (await self.cache.get("turns") or [])[-5:]
+            except Exception:
+                logger.warning("Linq activity cache unavailable.")
+        return list(self.turns)
+
+    async def record(self, direction, summary):
+        turn = {"direction": direction, "text": summary,
+                "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        self.turns.append(turn)
+        if self.cache is not None:
+            try:
+                recent = await self.recent()
+                await self.cache.set("turns", (recent + [turn])[-5:], {"ttl": 86400})
+            except Exception:
+                logger.warning("Could not save recent Linq activity.")
+
+    async def load_state(self, chat):
+        if self.cache is None:
+            state = self.sessions.get(chat)
+            if state and state.expires > time.monotonic():
+                return state
+            return Conversation()
+        data = await self.cache.get("session:" + chat)
+        if not data or data["expires"] <= time.time():
+            return Conversation()
+        rules = Rules(**data["rules"]) if data["rules"] else None
+        return Conversation(source=data["source"], rules=rules)
+
+    async def save_state(self, chat, state):
+        if self.cache is None:
+            if state.source or state.rules:
+                state.expires = time.monotonic() + 600
+                self.sessions[chat] = state
+            else:
+                self.sessions.pop(chat, None)
+        elif state.source or state.rules:
+            await self.cache.set("session:" + chat, {**asdict(state), "expires": time.time() + 600},
+                                 {"ttl": 600})
+        else:
+            await self.cache.delete("session:" + chat)
 
     def accept(self, payload, tasks):
         if payload.get("event_type") != "message.received":
@@ -209,15 +253,13 @@ class Inbox:
 
     async def process(self, chat, event, parts):
         async with self.locks.setdefault(chat, asyncio.Lock()):
-            now = time.monotonic()
-            state = self.sessions.setdefault(chat, Conversation())
-            if state.expires <= now:
-                state = self.sessions[chat] = Conversation()
-            state.expires = now + 600
             try:
+                if self.cache is not None and await self.cache.get("seen:" + event):
+                    return
                 text = " ".join(p["value"] for p in parts if p["type"] == "text")
                 urls = [p["url"] for p in parts if p["type"] == "media"]
-                self.record("inbound", public_request(text, urls))
+                state = await self.load_state(chat)
+                await self.record("inbound", public_request(text, urls))
                 async with httpx.AsyncClient(timeout=30) as client:
                     try:
                         msg, output = await state.reply(lambda url: fetch(client, url), text, urls)
@@ -237,13 +279,17 @@ class Inbox:
                     except httpx.HTTPError:
                         msg, output = "I couldn't retrieve that file. Please resend it.", None
                         summary = "Requested a new attachment"
+                    if not output:
+                        await self.save_state(chat, state)
                     await send(client, chat, event, msg, output)
-                    self.record("outbound", summary)
-                    if output or not (state.source or state.rules):
-                        self.sessions.pop(chat, None)
-            except (httpx.HTTPError, ValueError, KeyError, TypeError):
+                    if output:
+                        await self.save_state(chat, Conversation())
+                    if self.cache is not None:
+                        await self.cache.set("seen:" + event, True, {"ttl": 86400})
+                    await self.record("outbound", summary)
+            except Exception:
                 self.seen.pop(event, None)
-                logger.warning("Linq delivery failed. Check event version, attachment and account settings.")
+                logger.warning("Linq delivery failed. Check event version, cache, attachment and account settings.")
 
     async def expire(self):
         while True:

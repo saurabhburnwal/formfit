@@ -67,7 +67,8 @@ sys.stdout.buffer.write(json.dumps(info).encode()+b"\\n"+result)
   const index = out.indexOf(10);
   return new Response(out.subarray(index+1), {headers:{"X-FormFit-Result":out.subarray(0,index).toString()}});
 };
-w.eval(fs.readFileSync("web/assets/app.js","utf8"));
+w.HTMLCanvasElement.prototype.getContext = () => ({scale(){},fillRect(){},drawImage(){}});
+w.eval(["app", "crop"].map(name => fs.readFileSync("web/assets/"+name+".js","utf8")).join("\n"));
 async function main() {
   const tab = name => w.document.querySelector('[aria-controls="' + name + '"]').click();
   await $("submit").onclick();
@@ -84,6 +85,24 @@ async function main() {
   assert.equal($("download").download,"formfit.jpg");
   $("result").close();
   tab("manual");
+  Object.defineProperties($("previewImg"), {naturalWidth:{value:600},naturalHeight:{value:400}});
+  $("previewImg").onload();
+  $("max_bytes").value = "50";
+  await $("previewCrop").onclick();
+  assert.ok($("framing").open);
+  $("padPhoto").click();
+  assert.match($("cropNote").textContent, /97 px/);
+  $("cropWidth").value = "0";
+  $("cropWidth").oninput();
+  assert.ok($("applyCrop").disabled);
+  assert.equal($("outputSize").textContent, "200 × 230");
+  $("undoCrop").click();
+  assert.equal($("cropWidth").value, "200");
+  assert.match($("cropNote").textContent, /97 px/);
+  $("applyCrop").click();
+  assert.equal($("resize").value, "pad");
+  assert.equal($("max_bytes").value, "50");
+  $("max_bytes").value = "";
   $("format").value = "PNG";
   $("width").value = "400";
   $("height").value = "250";
@@ -128,6 +147,6 @@ async function main() {
   $("tryView").click();
   $("chatReset").click();
   assert.equal($("chat").children.length,1);
-  console.log("UI checks passed for conversions, screenshot telemetry, START, corrections, chat download and recent messages.");
+  console.log("UI checks passed for conversions, crop preview, screenshot telemetry, START, corrections, chat download and recent messages.");
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
